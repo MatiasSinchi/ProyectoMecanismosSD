@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+Server: nginx/1.28.0
+Date: Sun, 29 Nov 2026 21:57:47 GMT
+Content-Type: application/json
+Content-Length: 80
+Connection: keep-alive
+X-Upstream: 172.20.0.8:8000
+
+{"id":"bc35fc77-1d06-4054-99f4-5fd7144cb513","producto":"cafe","estado":"LISTO"}

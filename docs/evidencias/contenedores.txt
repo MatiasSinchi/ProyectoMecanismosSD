@@ -1,0 +1,9 @@
+NAME                  IMAGE                                       COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+campusbite-api-1      campusbite-api                              "uvicorn deploy.api:…"   api       49 seconds ago   Up 34 seconds (healthy)   
+campusbite-api-2      campusbite-api                              "uvicorn deploy.api:…"   api       49 seconds ago   Up 34 seconds (healthy)   
+campusbite-caja-1     campusbite-caja                             "python caja.py"         caja      49 seconds ago   Up 34 seconds             
+campusbite-cocina-1   campusbite-cocina                           "python cocina.py"       cocina    49 seconds ago   Up 34 seconds             
+campusbite-db-1       postgres:16.6-alpine                        "docker-entrypoint.s…"   db        50 seconds ago   Up 49 seconds (healthy)   5432/tcp
+campusbite-kafka-1    apache/kafka:3.9.0                          "/__cacert_entrypoin…"   kafka     50 seconds ago   Up 48 seconds (healthy)   9092/tcp
+campusbite-proxy-1    nginxinc/nginx-unprivileged:1.28.0-alpine   "/docker-entrypoint.…"   proxy     49 seconds ago   Up 28 seconds             0.0.0.0:8088->8080/tcp, [::]:8088->8080/tcp
+campusbite-ventas-1   campusbite-ventas                           "python ventas.py"       ventas    49 seconds ago   Up 34 seconds             

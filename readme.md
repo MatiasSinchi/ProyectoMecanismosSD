@@ -1,4 +1,34 @@
 # CampusBite
+## Práctica Dockerización
+
+Requisitos: Docker Desktop con Compose v2, Bash y OpenSSL (incluidos en macOS).
+Desde un clon limpio, ejecutar un solo comando:
+
+```bash
+bash scripts/iniciar.sh
+```
+
+Genera `.env` local con contraseña aleatoria y levanta toda la infraestructura.
+Abrir http://localhost:8088/docs. No requiere Python instalado para arrancar.
+Para verificar el flujo: `python3 scripts/verificar.py`.
+Para consultar servicios: `docker compose ps`.
+Para detener conservando datos: `docker compose down`.
+No ejecutar `docker compose down -v` si se desea conservar la base y Kafka.
+
+Cambiar `HTTP_PORT` en `.env` cambia el puerto del proxy. Escalar con
+`docker compose up -d --scale api=3`. `.env.example` documenta variables sin credenciales.
+El script no cambia una `.env` existente: conservar la contraseña asociada al volumen PostgreSQL.
+
+Documentación de entrega: [diagrama y pruebas](docs/entrega-docker.md),
+[ADR estado](docs/adr/ADR-004-persistencia.md), [ADR redes](docs/adr/ADR-005-redes.md),
+[ADR escala](docs/adr/ADR-006-escalabilidad.md), [bitácora IA](docs/bitacora-docker-ia.md).
+Los ADR son propuestas pendientes de revisión del equipo. Los dos mecanismos REST y Kafka
+se conservan conforme a la autorización docente comunicada por el usuario.
+
+La versión Docker usa `deploy/api.py` y `deploy/requirements.txt`; el código y documentación
+anteriores se conservan abajo como referencia histórica, no como instrucciones de arranque actuales.
+
+---
 Integrantes: Matias Sinchi, Alex Paucar 
 link video explicativo:
 https://youtu.be/tzr9WFUGofo 

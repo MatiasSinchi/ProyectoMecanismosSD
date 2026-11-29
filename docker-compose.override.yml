@@ -1,0 +1,13 @@
+services:
+  kafka-permisos:
+    image: apache/kafka:3.9.0
+    user: '0:0'
+    entrypoint: [/bin/sh, -ec]
+    command: ['chown -R 1000:1000 /datos']
+    volumes: [datos_kafka:/datos]
+    networks: [interna]
+    restart: 'no'
+  kafka:
+    depends_on:
+      kafka-permisos:
+        condition: service_completed_successfully
