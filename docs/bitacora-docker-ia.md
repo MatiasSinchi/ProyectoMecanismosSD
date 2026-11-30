@@ -1,13 +1,19 @@
-# Bitácora de asistencia IA — Docker
+# Bitácora de uso de IA — Dockerización
 
-Registro de esta conversación; revisar y completar con acciones reales del equipo.
+Consultas hechas a herramientas de IA durante la práctica de contenedores, qué respondió la herramienta y qué hicimos con esa respuesta.
 
-| Consulta | Respuesta de la herramienta | Acción / validación |
-|---|---|---|
-| Interpretar guía Dockerización | Compose completo, réplicas REST, proxy, persistencia, redes y documentación | Equipo debe verificar cada requisito |
-| Revisar ZIP CampusBite | Detectó REST y Kafka, estado en memoria y broker como único contenedor | Usuario aclaró autorización docente para dos mecanismos |
-| Preparar despliegue urgente | Generó Dockerfile por etapas/servicios, Compose, API PostgreSQL/outbox y borradores ADR | Revisar decisiones, ejecutar pruebas y registrar resultados |
-| Errores previos de asesoría | Se dijo que un contenedor detenido podía ocupar un puerto; es incorrecto: un contenedor detenido no mantiene el binding. Se sugirió borrar/recrear Flask por conflicto de nombre, que sí correspondía | Conservar esta corrección como caso de error IA |
-| Advertencia de guía | Reiniciar no borra automáticamente la capa de escritura de un contenedor. El volumen permite conservar y volver a montar datos al eliminar/recrear | Se probó volumen en ejercicio anterior; repetir evidencia en CampusBite |
+| Fecha | Integrante | Consulta | Respuesta de la herramienta | Qué hicimos |
+|-------|------------|----------|-----------------------------|-------------|
+| 2026-11-29 | Alex Paucar | ¿Qué pide la guía de Dockerización y qué partes del sistema afecta? | Resumen de los requisitos: Compose completo, réplicas REST detrás de un proxy, persistencia en base de datos, redes aisladas y documentación | Usamos el resumen como lista de verificación de requisitos |
+| 2026-11-29 | Alex Paucar | ¿Qué hay que cambiar del CampusBite entregado para poder escalar la API? | Detectó REST y Kafka, el estado en memoria de `main.py` y que solo el broker corría en un contenedor | Confirmamos que se conservan los dos mecanismos según la autorización del docente; el estado se movió a PostgreSQL en `deploy/api.py` |
+| 2026-11-29 | Alex Paucar | ¿Cómo estructurar el despliegue: Dockerfile, Compose, persistencia de pedidos y publicación a Kafka? | Propuesta de Dockerfile por etapas (un target por servicio), Compose con healthchecks, API con PostgreSQL y outbox, y borradores de ADR | Revisamos la propuesta, la ejecutamos y registramos las evidencias en `docs/evidencias/`. Los ADR se revisaron y aceptaron en equipo |
+| 2026-11-29 | Alex Paucar | ¿Un contenedor detenido sigue ocupando su puerto publicado? | Primero respondió que sí | **Error de la IA:** un contenedor detenido no mantiene el binding del puerto. Quedó corregido en la documentación |
+| 2026-11-29 | Alex Paucar | ¿Reiniciar un contenedor borra sus datos? | Reiniciar no borra la capa de escritura; eliminar y recrear el contenedor sí, salvo lo que esté en un volumen | Por eso los pedidos y Kafka usan los volúmenes `datos_pg` y `datos_kafka`; la prueba de persistencia usa `down` y no `down -v` |
+| 2026-11-30 | Matias Sinchi | ¿El despliegue cumple todos los requisitos de la guía? | Encontró que existía un `docker-compose.override.yml` aparte (la guía pide un solo archivo), textos de borrador en la documentación y evidencias pendientes | Unimos el servicio `kafka-permisos` al `docker-compose.yml` y limpiamos la documentación |
+| 2026-11-30 | Matias Sinchi | ¿Por qué `docker compose` no funciona en mi Mac con Colima? | Explicó que Compose está instalado como binario `docker-compose` y no como plugin de la CLI de Docker | **No aplicaba directamente:** la guía y el script asumen Docker Desktop. Documentamos en el README cómo registrar el plugin para que `bash scripts/iniciar.sh` funcione también con Colima |
 
-No se han fabricado commits de integrantes ni resultados de pruebas. Los ADR nuevos son propuestas de la herramienta; el equipo debe revisarlos y registrar su propia decisión y razones antes de marcarlos aceptados.
+## Casos en que la IA se equivocó o no aplicaba
+
+- Afirmó que un contenedor detenido seguía ocupando el puerto publicado; es incorrecto.
+- Los ADR que propuso eran borradores genéricos: el equipo los revisó y los relacionó con los requisitos de `docs/arquitectura.md` antes de aceptarlos.
+- Sus instrucciones asumían Docker Desktop; en una de las máquinas del equipo se usa Colima y hubo que adaptar la configuración.

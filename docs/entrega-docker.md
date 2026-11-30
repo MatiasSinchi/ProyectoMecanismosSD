@@ -1,49 +1,58 @@
-# Despliegue Docker — propuesta para revisión del equipo
+# Despliegue Docker de CampusBite
 
-Se conserva REST y Kafka según la autorización del docente comunicada por Erick. No se añadió un tercer mecanismo.
+Se conservan los mecanismos REST y Kafka según la autorización del docente comunicada por Erick. No se añadió un tercer mecanismo.
+
+## Diagrama de despliegue
 
 ```mermaid
 flowchart LR
- C[Cliente] -->|HTTP puerto configurable 8088| P[Proxy Nginx no root]
- subgraph entrada
+ C[Cliente] -->|"HTTP :${HTTP_PORT} (8088) → 8080"| P[proxy<br/>nginx-unprivileged]
+ subgraph entrada[Red entrada]
  P
  end
- subgraph interna[Red interna sin puertos publicados]
- P --> A[API FastAPI x2 puerto 8000]
- A --> D[(PostgreSQL 5432)]
- A --> K[Kafka 9092]
- K --> CO[Cocina]
- K --> CA[Caja]
- K --> V[Ventas]
+ subgraph interna[Red interna — internal: true, sin puertos publicados]
+ P -->|8000| A[api x2<br/>FastAPI]
+ A -->|5432| D[(db<br/>PostgreSQL 16)]
+ A -->|9092| K[kafka<br/>KRaft]
+ T[topics<br/>tarea única] --> K
+ KP[kafka-permisos<br/>tarea única] -.-> KV
+ K --> CO[cocina]
+ K --> CA[caja]
+ K --> V[ventas]
  CO --> K
  K --> A
- D --- PG[Volumen datos_pg]
- K --- KV[Volumen datos_kafka]
+ D --- PG[(Volumen datos_pg)]
+ K --- KV[(Volumen datos_kafka)]
  end
 ```
 
+El proxy es el único contenedor conectado a las dos redes y el único con un puerto publicado en el host.
+
 ## Cambios y límites
 
-El código original main.py se conserva como referencia de la versión en memoria; Compose ejecuta deploy/api.py. El estado y las claves son compartidos entre réplicas mediante PostgreSQL. La inserción del pedido y del evento pendiente ocurre en una transacción (outbox). Un hilo publica los pendientes y los marca enviados después de la confirmación. Si cae entre publicar y marcar, puede repetir el evento: no se promete exactamente una vez.
+El código original `main.py` se conserva como referencia de la versión en memoria; Compose ejecuta `deploy/api.py`. El estado y las claves de idempotencia se comparten entre réplicas mediante PostgreSQL. El pedido y su evento pendiente se insertan en la misma transacción (outbox). Un hilo publica los pendientes y los marca como enviados después de que Kafka confirma. Si la API cae entre publicar y marcar, el evento puede repetirse: la entrega es *at-least-once*, no exactamente una vez.
 
-El POST ahora confirma la persistencia, incluso si Kafka cae temporalmente. El evento queda pendiente y la cocina lo recibe cuando Kafka vuelve. Esto cambia el 503 de la versión anterior y debe explicarse en la defensa.
+El POST confirma la persistencia aunque Kafka esté caído temporalmente: el evento queda pendiente y la cocina lo recibe cuando Kafka vuelve. La versión anterior respondía 503 en ese caso.
 
-Cocina y Caja conservan deduplicación en memoria: un reinicio puede repetir efectos si cae antes de confirmar offset. Ventas conserva estadísticas locales: no representa un agregado durable y no debe escalarse para obtener un total global. Kafka y PostgreSQL son nodos únicos, sin alta disponibilidad. Reiniciar procesos no protege frente a perder el host o borrar volúmenes.
+Cocina y Caja conservan la deduplicación en memoria: si caen antes de confirmar el offset, al reiniciar pueden repetir efectos. Ventas lleva estadísticas locales: no es un agregado durable y escalarla fragmentaría los totales. Kafka y PostgreSQL son nodos únicos, sin alta disponibilidad. Reiniciar procesos no protege frente a perder el host o borrar los volúmenes.
 
-Los workers esperan PostgreSQL y la creación de topics al arrancar. La API tiene healthcheck contra la base; un healthcheck fallido no reinicia automáticamente un proceso vivo. restart: unless-stopped recupera procesos que terminan, no un contenedor detenido manualmente con docker stop.
+Los workers esperan a que PostgreSQL esté sano y los topics creados; el proxy espera a que la API esté sana. La API tiene un healthcheck contra la base, pero un healthcheck fallido no reinicia un proceso vivo. `restart: unless-stopped` recupera procesos que terminan; no reinicia un contenedor detenido a mano con `docker stop`.
 
-## Evidencias por obtener en su máquina
+## Evidencias
 
-Ejecutar scripts/verificar.py con el sistema activo. Guardar su salida y capturas reales, sin reemplazar los resultados por los esperados.
+Las pruebas se hacen con el sistema levantado; `python3 scripts/verificar.py` comprueba el flujo completo y la idempotencia concurrente entre réplicas.
 
-1. Dos réplicas: docker compose ps y solicitudes repetidas a /salud; la instancia y X-Upstream identifican el backend.
-2. Persistencia: crear pedido, esperar LISTO, docker compose down, bash scripts/iniciar.sh, consultar el mismo ID. Nunca usar down -v para esta prueba.
-3. Aislamiento: docker compose ps no publica 5432 ni 9092 ni 8000. docker compose port db 5432 y docker compose port kafka 9092 deben carecer de binding. Una conexión localhost rechazada es evidencia complementaria; otro proceso del host podría ocupar ese puerto.
-4. Caída: durante una secuencia de POST, usar docker compose kill -s SIGKILL api. Registrar códigos HTTP, errores, reintentos con la misma clave, reinicios y estados. Puede haber errores transitorios; no ocultarlos. No usar docker stop para probar reinicio automático.
-5. Versión en memoria: en un checkout separado de la versión original, ejecutar dos uvicorn en puertos distintos, crear en uno y consultar en el otro. Registrar el 404 y la pérdida después de reiniciar. Esta prueba sigue pendiente: el análisis del código no sustituye una ejecución.
+| Prueba | Cómo se hace | Evidencia |
+|--------|--------------|-----------|
+| Dos réplicas detrás del proxy | `docker compose ps` y peticiones repetidas a `/salud`; el campo `instancia` y la cabecera `X-Upstream` identifican la réplica | [contenedores.txt](evidencias/contenedores.txt) |
+| Persistencia | Crear un pedido, esperar `LISTO`, `docker compose down`, `bash scripts/iniciar.sh` y consultar el mismo ID. Nunca `down -v` | [persistencia.txt](evidencias/persistencia.txt) |
+| Aislamiento | `docker compose ps` no publica 5432, 9092 ni 8000; `docker compose port db 5432` y `docker compose port kafka 9092` no tienen binding | [aislamiento.txt](evidencias/aislamiento.txt) |
+| Caída de una réplica | `docker compose kill -s SIGKILL api` durante una secuencia de POST; registrar códigos HTTP, reintentos con la misma clave y reinicios | [recuperacion-api.txt](evidencias/recuperacion-api.txt) |
+| API escalada con estado en memoria | Ejecutar dos `uvicorn main:app` en puertos distintos, crear el pedido en uno y consultarlo en el otro: se espera un 404 y la pérdida al reiniciar | Pendiente |
 
 ## Defensa
 
-Arranque desde clon limpio: bash scripts/iniciar.sh. Cambio de puerto: HTTP_PORT en .env y volver a arrancar. Escala: docker compose up -d --scale api=3; el proxy resuelve el DNS del servicio periódicamente. Ambos integrantes deben entender el bloqueo de idempotencia en PostgreSQL, el outbox, los grupos y particiones Kafka y la diferencia entre down y down -v.
-
-El historial de commits de ambos integrantes y la prueba en una segunda máquina deben hacerlos realmente los integrantes. No se fabrican autores ni evidencias.
+- Arranque desde un clon limpio: `bash scripts/iniciar.sh`.
+- Cambio de puerto: editar `HTTP_PORT` en `.env` y volver a ejecutar el script.
+- Escalar: `docker compose up -d --scale api=3`; el proxy vuelve a resolver el DNS del servicio cada 5 s.
+- Conceptos clave: bloqueo de idempotencia en PostgreSQL, outbox, grupos y particiones de Kafka, y la diferencia entre `down` y `down -v`.

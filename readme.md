@@ -22,8 +22,12 @@ El script no cambia una `.env` existente: conservar la contraseña asociada al v
 Documentación de entrega: [diagrama y pruebas](docs/entrega-docker.md),
 [ADR estado](docs/adr/ADR-004-persistencia.md), [ADR redes](docs/adr/ADR-005-redes.md),
 [ADR escala](docs/adr/ADR-006-escalabilidad.md), [bitácora IA](docs/bitacora-docker-ia.md).
-Los ADR son propuestas pendientes de revisión del equipo. Los dos mecanismos REST y Kafka
-se conservan conforme a la autorización docente comunicada por el usuario.
+Los dos mecanismos REST y Kafka se conservan conforme a la autorización del docente.
+
+Con Colima en lugar de Docker Desktop, `docker compose` necesita el plugin de Homebrew:
+`brew install docker-compose`, añadir
+`"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]` a `~/.docker/config.json`
+y ejecutar `colima start`.
 
 La versión Docker usa `deploy/api.py` y `deploy/requirements.txt`; el código y documentación
 anteriores se conservan abajo como referencia histórica, no como instrucciones de arranque actuales.
