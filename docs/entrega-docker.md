@@ -45,10 +45,23 @@ Las pruebas se hacen con el sistema levantado; `python3 scripts/verificar.py` co
 | Prueba | Cómo se hace | Evidencia |
 |--------|--------------|-----------|
 | Dos réplicas detrás del proxy | `docker compose ps` y peticiones repetidas a `/salud`; el campo `instancia` y la cabecera `X-Upstream` identifican la réplica | [contenedores.txt](evidencias/contenedores.txt) |
-| Persistencia | Crear un pedido, esperar `LISTO`, `docker compose down`, `bash scripts/iniciar.sh` y consultar el mismo ID. Nunca `down -v` | [persistencia.txt](evidencias/persistencia.txt) |
+| Persistencia | `bash scripts/prueba-persistencia.sh`: crea un pedido, espera `LISTO`, `docker compose down`, `bash scripts/iniciar.sh` y consulta el mismo ID. Nunca `down -v` | [persistencia.txt](evidencias/persistencia.txt) |
 | Aislamiento | `docker compose ps` no publica 5432, 9092 ni 8000; `docker compose port db 5432` y `docker compose port kafka 9092` no tienen binding | [aislamiento.txt](evidencias/aislamiento.txt) |
-| Caída de una réplica | `docker compose kill -s SIGKILL api` durante una secuencia de POST; registrar códigos HTTP, reintentos con la misma clave y reinicios | [recuperacion-api.txt](evidencias/recuperacion-api.txt) |
+| Caída de una réplica mientras se crean pedidos | `bash scripts/prueba-caida.sh`: 30 POST por el proxy y, en el POST 8, se detiene `api-1` de dos formas (fase A y fase B) | [caida-durante-pedidos.txt](evidencias/caida-durante-pedidos.txt), [recuperacion-api.txt](evidencias/recuperacion-api.txt) |
 | API escalada con estado en memoria | `bash scripts/prueba-memoria.sh` con el sistema levantado: dos réplicas de la versión original `main:app` en la red interna | [api-en-memoria.txt](evidencias/api-en-memoria.txt) |
+
+### Resultado de la persistencia
+
+El pedido llega a `LISTO`, `docker compose down` elimina todos los contenedores y las redes pero conserva los volúmenes `campusbite_datos_pg` y `campusbite_datos_kafka`, y después de `bash scripts/iniciar.sh` los contenedores nuevos devuelven el mismo pedido con estado `LISTO`.
+
+Observación: en un primer intento, justo después de las pruebas de caída, el pedido seguía en `RECIBIDO`. La cocina tenía 65 pedidos en cola (3 s cada uno). El pedido no se había perdido: llegó a `LISTO` unos minutos después, y la cola de Kafka también sobrevivió al `down`.
+
+### Resultado de la caída de una réplica mientras se crean pedidos
+
+- **Ningún pedido se perdió ni se duplicó.** En cada fase, PostgreSQL tiene exactamente 30 pedidos para 30 claves.
+- **Fase A (`docker kill`):** la petición que tocó a la réplica muerta esperó los 2 s de `proxy_connect_timeout`. En dos corridas anteriores, que no guardamos, nginx la reenvió a la otra réplica (`upstream=172.22.0.6:8000, 172.22.0.8:8000`) y respondió 201. En la corrida guardada respondió **504** sin probar la otra réplica; no confirmamos la causa. Como esa petición nunca llegó a la API, el cliente la reintentó con la misma `Idempotency-Key` y obtuvo 201 sin duplicar. Desde ahí, el proxy envió todo a la réplica viva.
+- **Resultado inesperado:** después de `docker kill`, `api-1` quedó `exited` y **no se reinició**. Docker trata `docker kill` y `docker stop` como paradas manuales, y `restart: unless-stopped` no actúa en ese caso. Hubo que levantarla con `docker compose up -d api`.
+- **Fase B (el proceso muere sin pasar por Docker):** el SIGKILL se envía al PID de uvicorn en el host Docker, como si el proceso se cayera solo. Docker lo reinició de inmediato: `iniciado` cambia a la hora de la caída, y el POST siguiente ya lo atendió `api-1` con 201. Esta es la recuperación sin intervención que pide la guía.
 
 ### Resultado de la API escalada con estado en memoria
 

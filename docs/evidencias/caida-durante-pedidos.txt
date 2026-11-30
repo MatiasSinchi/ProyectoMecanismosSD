@@ -1,0 +1,104 @@
+### Mon Nov 30 10:41:15 -05 2026
+### Réplicas antes de la prueba
+NAME               STATUS
+campusbite-api-1   Up 43 seconds (healthy)
+campusbite-api-2   Up 12 minutes (healthy)
+/campusbite-api-1 estado=running reinicios=1 iniciado=2026-11-30T15:40:32.507276796Z
+
+### FASE A: 30 POST por el proxy; en el POST 8 se ejecuta docker kill sobre campusbite-api-1
+10:41:15 POST  1 -> 201 upstream=172.22.0.8:8000
+10:41:16 POST  2 -> 201 upstream=172.22.0.6:8000
+10:41:16 POST  3 -> 201 upstream=172.22.0.8:8000
+10:41:16 POST  4 -> 201 upstream=172.22.0.6:8000
+10:41:16 POST  5 -> 201 upstream=172.22.0.8:8000
+10:41:17 POST  6 -> 201 upstream=172.22.0.6:8000
+10:41:17 POST  7 -> 201 upstream=172.22.0.8:8000
+--- 10:41:17 docker kill -s SIGKILL campusbite-api-1
+10:41:19 POST  8 -> 504 upstream=172.22.0.6:8000
+10:41:19 POST  9 -> 201 upstream=172.22.0.8:8000
+10:41:20 POST 10 -> 201 upstream=172.22.0.8:8000
+10:41:20 POST 11 -> 201 upstream=172.22.0.8:8000
+10:41:20 POST 12 -> 201 upstream=172.22.0.8:8000
+10:41:20 POST 13 -> 201 upstream=172.22.0.8:8000
+10:41:21 POST 14 -> 201 upstream=172.22.0.8:8000
+10:41:21 POST 15 -> 201 upstream=172.22.0.8:8000
+10:41:21 POST 16 -> 201 upstream=172.22.0.8:8000
+10:41:21 POST 17 -> 201 upstream=172.22.0.8:8000
+10:41:21 POST 18 -> 201 upstream=172.22.0.8:8000
+10:41:22 POST 19 -> 201 upstream=172.22.0.8:8000
+10:41:22 POST 20 -> 201 upstream=172.22.0.8:8000
+10:41:22 POST 21 -> 201 upstream=172.22.0.8:8000
+10:41:22 POST 22 -> 201 upstream=172.22.0.8:8000
+10:41:23 POST 23 -> 201 upstream=172.22.0.8:8000
+10:41:23 POST 24 -> 201 upstream=172.22.0.8:8000
+10:41:23 POST 25 -> 201 upstream=172.22.0.8:8000
+10:41:23 POST 26 -> 201 upstream=172.22.0.8:8000
+10:41:23 POST 27 -> 201 upstream=172.22.0.8:8000
+10:41:24 POST 28 -> 201 upstream=172.22.0.8:8000
+10:41:24 POST 29 -> 201 upstream=172.22.0.8:8000
+10:41:24 POST 30 -> 201 upstream=172.22.0.8:8000
+
+Fallidos: 1
+Reintento caida-a-1796053275-8 con la misma clave -> 201
+
+### Pedidos en PostgreSQL (debe haber 30, uno por clave)
+ pedidos | claves 
+---------+--------
+      30 |     30
+(1 row)
+
+### campusbite-api-1 15 s después
+/campusbite-api-1 estado=exited reinicios=1 iniciado=2026-11-30T15:40:32.507276796Z
+
+### Se vuelve a levantar la réplica: docker compose up -d api
+NAME               STATUS
+campusbite-api-1   Up 6 seconds (healthy)
+campusbite-api-2   Up 13 minutes (healthy)
+/campusbite-api-1 estado=running reinicios=0 iniciado=2026-11-30T15:41:44.461133466Z
+
+### FASE B: 30 POST; en el POST 8 el proceso uvicorn de campusbite-api-1 (PID 53702 en el host Docker) muere con SIGKILL sin pasar por Docker
+10:41:50 POST  1 -> 201 upstream=172.22.0.8:8000
+10:41:50 POST  2 -> 201 upstream=172.22.0.6:8000
+10:41:51 POST  3 -> 201 upstream=172.22.0.8:8000
+10:41:51 POST  4 -> 201 upstream=172.22.0.6:8000
+10:41:51 POST  5 -> 201 upstream=172.22.0.8:8000
+10:41:51 POST  6 -> 201 upstream=172.22.0.6:8000
+10:41:52 POST  7 -> 201 upstream=172.22.0.8:8000
+--- 10:41:52 docker run --rm --privileged --pid=host --user 0 --entrypoint kill nginxinc/nginx-unprivileged:1.28.0-alpine -9 53702
+10:41:53 POST  8 -> 201 upstream=172.22.0.6:8000
+10:41:53 POST  9 -> 201 upstream=172.22.0.8:8000
+10:41:54 POST 10 -> 201 upstream=172.22.0.6:8000
+10:41:54 POST 11 -> 201 upstream=172.22.0.8:8000
+10:41:54 POST 12 -> 201 upstream=172.22.0.6:8000
+10:41:54 POST 13 -> 201 upstream=172.22.0.8:8000
+10:41:54 POST 14 -> 201 upstream=172.22.0.6:8000
+10:41:55 POST 15 -> 201 upstream=172.22.0.8:8000
+10:41:55 POST 16 -> 201 upstream=172.22.0.6:8000
+10:41:55 POST 17 -> 201 upstream=172.22.0.8:8000
+10:41:55 POST 18 -> 201 upstream=172.22.0.6:8000
+10:41:56 POST 19 -> 201 upstream=172.22.0.8:8000
+10:41:56 POST 20 -> 201 upstream=172.22.0.6:8000
+10:41:56 POST 21 -> 201 upstream=172.22.0.8:8000
+10:41:56 POST 22 -> 201 upstream=172.22.0.6:8000
+10:41:56 POST 23 -> 201 upstream=172.22.0.8:8000
+10:41:57 POST 24 -> 201 upstream=172.22.0.6:8000
+10:41:57 POST 25 -> 201 upstream=172.22.0.8:8000
+10:41:57 POST 26 -> 201 upstream=172.22.0.6:8000
+10:41:57 POST 27 -> 201 upstream=172.22.0.8:8000
+10:41:58 POST 28 -> 201 upstream=172.22.0.6:8000
+10:41:58 POST 29 -> 201 upstream=172.22.0.8:8000
+10:41:58 POST 30 -> 201 upstream=172.22.0.6:8000
+
+Fallidos: 0
+
+### Pedidos en PostgreSQL (debe haber 30, uno por clave)
+ pedidos | claves 
+---------+--------
+      30 |     30
+(1 row)
+
+### campusbite-api-1 15 s después
+/campusbite-api-1 estado=running reinicios=1 iniciado=2026-11-30T15:41:52.646947015Z
+NAME               STATUS
+campusbite-api-1   Up 21 seconds (healthy)
+campusbite-api-2   Up 13 minutes (healthy)
