@@ -172,6 +172,9 @@ Cada servicio es un proceso independiente y todos se conectan al broker en `loca
 - [ADR-001: API REST para la comunicación cliente–servicio](adr/ADR-001-rest.md)
 - [ADR-002: Apache Kafka para la comunicación entre servicios](adr/ADR-002-kafka.md)
 - [ADR-003: Selección de mecanismos de sistemas distribuidos](adr/ADR-003-seleccion-mecanismos.md)
+- [ADR-004: Estado compartido en PostgreSQL](adr/ADR-004-persistencia.md)
+- [ADR-005: Proxy como entrada única](adr/ADR-005-redes.md)
+- [ADR-006: Escalabilidad según estado y comunicación](adr/ADR-006-escalabilidad.md)
 
 ## 9. Limitaciones conocidas
 

@@ -1,12 +1,13 @@
 # ADR-004: Estado compartido en PostgreSQL
-- Estado: Propuesto; pendiente de revisión por los integrantes
-- Fecha: 2026-11-29
-- Decisores: equipo CampusBite
+
+- **Estado:** Aceptado
+- **Fecha:** 2026-11-29
+- **Decisores:** equipo CampusBite
 
 ## Contexto
 Los escenarios de recuperación e idempotencia documentados en arquitectura.md requieren conservar pedidos y atender reintentos con varias réplicas. Los diccionarios y candados originales son locales.
 
-## Decisión propuesta
+## Decisión
 PostgreSQL 16 con volumen, clave de idempotencia UNIQUE y bloqueo transaccional compartido por clave. Pedido y outbox se insertan juntos. Consumidores de PedidoListo actualizan el estado compartido. Alternativas: SQLite complica la concurrencia distribuida; Redis requeriría decidir durabilidad y modelo de consulta adicionales.
 
 ## Consecuencias
