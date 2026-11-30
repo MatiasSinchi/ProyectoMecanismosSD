@@ -1,0 +1,33 @@
+### Mon Nov 30 10:30:31 -05 2026
+### Dos réplicas de main:app (pedidos en memoria) en la red campusbite_interna
+NAMES     IMAGE            COMMAND                  STATUS
+mem-2     campusbite-api   "uvicorn main:app --…"   Up 4 seconds
+mem-1     campusbite-api   "uvicorn main:app --…"   Up 4 seconds
+
+### 1. POST /pedidos en mem-1 (Idempotency-Key: memoria-1796052636)
+201 {"id":"3f011acc-5ff3-4f05-b4ac-789f4cb5a53a","producto":"empanada","cantidad":2,"estado":"RECIBIDO"}
+
+### 2. GET estado en mem-1 (la réplica que lo creó)
+200 {"id":"3f011acc-5ff3-4f05-b4ac-789f4cb5a53a","producto":"empanada","estado":"RECIBIDO"}
+
+### 3. GET estado en mem-2 (la otra réplica)
+404 {"detail":"pedido no encontrado"}
+
+### 4. Reintento del mismo POST con la misma clave, atendido por mem-2
+201 {"id":"76dba86b-9ee0-4f8f-b006-a091e0d5133e","producto":"empanada","cantidad":2,"estado":"RECIBIDO"}
+
+### 5. Reintento del mismo POST con la misma clave, atendido por mem-1
+200 {"id":"3f011acc-5ff3-4f05-b4ac-789f4cb5a53a","producto":"empanada","cantidad":2,"estado":"RECIBIDO"}
+
+### 5b. Se esperan 8 s (cocina tarda 3 s) y se consulta en mem-1
+200 {"id":"3f011acc-5ff3-4f05-b4ac-789f4cb5a53a","producto":"empanada","estado":"RECIBIDO"}
+
+### 6. Se reinicia mem-1 y se consulta el pedido otra vez
+404 {"detail":"pedido no encontrado"}
+
+### 7. Logs del hilo consumidor de PedidoListo en mem-2:
+Servicio de Pedidos esperando eventos PedidoListo...
+%3|1796052632.596|FAIL|rdkafka#consumer-2| [thrd:localhost:9092/bootstrap]: localhost:9092/bootstrap: Connect to ipv4#127.0.0.1:9092 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796052633.597|FAIL|rdkafka#consumer-2| [thrd:localhost:9092/bootstrap]: localhost:9092/bootstrap: Connect to ipv4#127.0.0.1:9092 failed: Connection refused (after 0ms in state CONNECT, 1 identical error(s) suppressed)
+
+### Contenedores de prueba eliminados

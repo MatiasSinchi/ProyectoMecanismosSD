@@ -48,7 +48,20 @@ Las pruebas se hacen con el sistema levantado; `python3 scripts/verificar.py` co
 | Persistencia | Crear un pedido, esperar `LISTO`, `docker compose down`, `bash scripts/iniciar.sh` y consultar el mismo ID. Nunca `down -v` | [persistencia.txt](evidencias/persistencia.txt) |
 | Aislamiento | `docker compose ps` no publica 5432, 9092 ni 8000; `docker compose port db 5432` y `docker compose port kafka 9092` no tienen binding | [aislamiento.txt](evidencias/aislamiento.txt) |
 | Caída de una réplica | `docker compose kill -s SIGKILL api` durante una secuencia de POST; registrar códigos HTTP, reintentos con la misma clave y reinicios | [recuperacion-api.txt](evidencias/recuperacion-api.txt) |
-| API escalada con estado en memoria | Ejecutar dos `uvicorn main:app` en puertos distintos, crear el pedido en uno y consultarlo en el otro: se espera un 404 y la pérdida al reiniciar | Pendiente |
+| API escalada con estado en memoria | `bash scripts/prueba-memoria.sh` con el sistema levantado: dos réplicas de la versión original `main:app` en la red interna | [api-en-memoria.txt](evidencias/api-en-memoria.txt) |
+
+### Resultado de la API escalada con estado en memoria
+
+Con dos réplicas de `main.py`, cada una con su propio diccionario `pedidos`:
+
+1. El pedido creado en `mem-1` se consulta bien en `mem-1` (200), pero `mem-2` responde **404**: la otra réplica no lo conoce. Detrás de un proxy, el cliente vería su pedido aparecer y desaparecer según la réplica que le toque.
+2. **La idempotencia se rompe:** el reintento con la misma `Idempotency-Key` atendido por `mem-2` crea **otro pedido con otro ID (201)**, mientras que en `mem-1` devuelve el original (200). El candado por clave de `main.py` solo protege dentro de un proceso.
+3. Al reiniciar `mem-1`, el pedido se pierde (404).
+4. **Resultado inesperado:** el pedido nunca pasó a `LISTO`, aunque Cocina lo procesó. El hilo consumidor de `main.py` tiene `localhost:9092` fijo en el código (no lee `KAFKA_BOOTSTRAP_SERVERS`) y dentro del contenedor `localhost` es el propio contenedor, no el broker. El log muestra `Connect to ipv4#127.0.0.1:9092 failed`. Fuera de Docker funcionaba porque Kafka sí estaba en `localhost`.
+
+Esto justifica [ADR-004](adr/ADR-004-persistencia.md): mover pedidos y claves a PostgreSQL con un bloqueo compartido por clave. Con `deploy/api.py`, `scripts/verificar.py` envía 16 POST simultáneos con la misma clave repartidos entre las dos réplicas y obtiene un único pedido que llega a `LISTO`.
+
+La prueba publica eventos reales en `campusbite.pedidos`, así que Cocina, Caja y Ventas también procesan esos dos pedidos de prueba.
 
 ## Defensa
 
